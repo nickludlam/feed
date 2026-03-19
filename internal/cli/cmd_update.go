@@ -15,6 +15,7 @@ func newUpdateCmd(getApp func() *App, getOutput func() OutputFormat) *cobra.Comm
 	}
 	cmd.AddCommand(newUpdateEntryCmd(getApp, getOutput))
 	cmd.AddCommand(newUpdateEntriesCmd(getApp, getOutput))
+ cmd.AddCommand(newUpdateFeedCmd(getApp, getOutput))
 	return cmd
 }
 
@@ -213,6 +214,73 @@ func newUpdateEntriesCmd(getApp func() *App, getOutput func() OutputFormat) *cob
 	cmd.Flags().BoolVar(&markStarred, "starred", false, "Mark all provided IDs as starred")
 	cmd.Flags().BoolVar(&markUnstarred, "unstarred", false, "Mark all provided IDs as unstarred")
 	return cmd
+}
+
+func newUpdateFeedCmd(getApp func() *App, getOutput func() OutputFormat) *cobra.Command {
+ var markRead bool
+ var markUnread bool
+
+ cmd := &cobra.Command{
+ 	Use:   "feed <feed_id>",
+ 	Short: "Batch update all entries in a feed",
+ 	Args:  cobra.ExactArgs(1),
+ 	RunE: func(cmd *cobra.Command, args []string) error {
+ 		app, err := requireApp(getApp)
+ 		if err != nil {
+ 			return err
+ 		}
+
+ 		feedID, err := parseID(args[0])
+ 		if err != nil {
+ 			return fmt.Errorf("%w: %v", store.ErrInvalidInput, err)
+ 		}
+
+ 		selected := 0
+ 		if markRead {
+ 			selected++
+ 		}
+ 		if markUnread {
+ 			selected++
+ 		}
+ 		if selected != 1 {
+ 			return fmt.Errorf("%w: choose exactly one of --read, --unread", store.ErrInvalidInput)
+ 		}
+
+ 		// Fetch all entry IDs for the feed
+		entries, err := app.store.ListEntries(cmd.Context(), store.EntryListOptions{FeedID: feedID, Status: "all", Limit: 0})
+ 		if err != nil {
+ 			return fmt.Errorf("fetch entries for feed: %w", err)
+ 		}
+ 		ids := make([]int64, 0, len(entries))
+ 		for _, entry := range entries {
+ 			ids = append(ids, entry.ID)
+ 		}
+
+ 		if len(ids) == 0 {
+ 			fmt.Fprintf(os.Stdout, "No entries found for feed %d\n", feedID)
+ 			return nil
+ 		}
+
+ 		if markRead {
+ 			if err := app.store.SetEntriesRead(cmd.Context(), ids, true); err != nil {
+ 				return fmt.Errorf("update feed entries read: %w", err)
+ 			}
+ 			fmt.Fprintf(os.Stdout, "Marked %d entries as read for feed %d\n", len(ids), feedID)
+ 			return nil
+ 		}
+ 		if markUnread {
+ 			if err := app.store.SetEntriesRead(cmd.Context(), ids, false); err != nil {
+ 				return fmt.Errorf("update feed entries unread: %w", err)
+ 			}
+ 			fmt.Fprintf(os.Stdout, "Marked %d entries as unread for feed %d\n", len(ids), feedID)
+ 			return nil
+ 		}
+ 		return nil
+ 	},
+ }
+ cmd.Flags().BoolVar(&markRead, "read", false, "Mark all entries in feed as read")
+ cmd.Flags().BoolVar(&markUnread, "unread", false, "Mark all entries in feed as unread")
+ return cmd
 }
 
 func parseIDs(args []string) ([]int64, error) {

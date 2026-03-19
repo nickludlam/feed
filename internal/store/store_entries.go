@@ -82,9 +82,10 @@ func (s *Store) UpsertEntry(ctx context.Context, in UpsertEntryInput) (entryID i
 }
 
 func (s *Store) ListEntries(ctx context.Context, opts EntryListOptions) ([]Entry, error) {
-	if opts.Limit <= 0 {
-		opts.Limit = 50
-	}
+	 limit := opts.Limit
+	 if limit <= 0 {
+	 	limit = -1 // unlimited
+	 }
 	status := strings.ToLower(strings.TrimSpace(opts.Status))
 	if status == "" {
 		status = "unread"
@@ -113,8 +114,11 @@ func (s *Store) ListEntries(ctx context.Context, opts EntryListOptions) ([]Entry
 	if len(where) > 0 {
 		query += ` WHERE ` + strings.Join(where, " AND ")
 	}
-	query += ` ORDER BY CASE WHEN e.published_at IS NULL OR e.published_at = '' THEN 1 ELSE 0 END, COALESCE(e.published_at, e.fetched_at) DESC LIMIT ?`
-	args = append(args, opts.Limit)
+	 query += ` ORDER BY CASE WHEN e.published_at IS NULL OR e.published_at = '' THEN 1 ELSE 0 END, COALESCE(e.published_at, e.fetched_at) DESC`
+	 if limit > 0 {
+	 	query += " LIMIT ?"
+	 	args = append(args, limit)
+	 }
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

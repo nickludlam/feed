@@ -21,6 +21,7 @@ type Fetcher struct {
 	renderer *Renderer
 	cfg      Config
 	client   *http.Client
+	Force    bool
 }
 
 type fetchProgressFn func(done, total int, result FetchResult)
@@ -157,7 +158,7 @@ func (f *Fetcher) fetchSingle(ctx context.Context, feed Feed) FetchResult {
 	defer resp.Body.Close()
 
 	etag, lastModified := mergeCacheHeaders(resp, feed)
-	if resp.StatusCode == http.StatusNotModified {
+	if resp.StatusCode == http.StatusNotModified && !f.Force {
 		result.NotModified = true
 		if err := f.store.UpdateFeedFetchSuccess(ctx, feed.ID, "", "", "", etag, lastModified, time.Now()); err != nil {
 			return f.failFeed(ctx, feed.ID, result, err)
@@ -197,11 +198,13 @@ func (f *Fetcher) newFeedRequest(ctx context.Context, feed Feed) (*http.Request,
 	}
 	req.Header.Set("User-Agent", f.cfg.UserAgent)
 	req.Header.Set("Accept", "application/xml, application/atom+xml, application/rss+xml, application/feed+json, text/xml, text/html, */*;q=0.8")
-	if feed.ETag != "" {
-		req.Header.Set("If-None-Match", feed.ETag)
-	}
-	if feed.LastModified != "" {
-		req.Header.Set("If-Modified-Since", feed.LastModified)
+	if !f.Force {
+		if feed.ETag != "" {
+			req.Header.Set("If-None-Match", feed.ETag)
+		}
+		if feed.LastModified != "" {
+			req.Header.Set("If-Modified-Since", feed.LastModified)
+		}
 	}
 	return req, nil
 }
@@ -229,8 +232,10 @@ func parseFeedResponse(body io.Reader) (*gofeed.Feed, error) {
 func (f *Fetcher) storeFeedItems(ctx context.Context, feedID int64, items []*gofeed.Item) (newCount int, updatedCount int, err error) {
 	for _, item := range items {
 		guid := strings.TrimSpace(item.GUID)
+		resolvedURL := pickLink(item.Link, item.Links)
+
 		if guid == "" {
-			guid = dedupGUID(item.Link, item.Title, item.PublishedParsed)
+			guid = dedupGUID(resolvedURL, item.Title, item.PublishedParsed)
 		}
 
 		contentHTML := strings.TrimSpace(item.Content)
@@ -247,7 +252,7 @@ func (f *Fetcher) storeFeedItems(ctx context.Context, feedID int64, items []*gof
 		_, inserted, err := f.store.UpsertEntry(ctx, UpsertEntryInput{
 			FeedID:       feedID,
 			GUID:         guid,
-			URL:          strings.TrimSpace(item.Link),
+			URL:          resolvedURL,
 			ExternalURL:  "",
 			Title:        strings.TrimSpace(item.Title),
 			Summary:      summarize(item.Description, f.renderer),

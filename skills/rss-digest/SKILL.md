@@ -31,6 +31,7 @@ When a user provides a website or RSS URL:
 | `feed update entries --read <id>` | Mark a specific entry as read. |
 | `feed get feeds` | List all subscriptions and their IDs. |
 | `feed fetch` | Refresh all feeds for new posts. |
+| `feed fetch -f` | Bypass HTTP cache and force a full re-parsing of entries. |
 | `feed get entries --limit N` | List recent unread entries. |
 | `feed get entry <id>` | View the full text/markdown of a specific post. |
 

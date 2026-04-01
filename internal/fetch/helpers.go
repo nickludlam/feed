@@ -30,6 +30,20 @@ func compactText(v string, max int) string {
 	return v[:max-1] + "..."
 }
 
+func pickLink(itemLink string, itemLinks []string) string {
+	link := strings.TrimSpace(itemLink)
+	if link != "" {
+		return link
+	}
+	for _, l := range itemLinks {
+		l = strings.TrimSpace(l)
+		if l != "" {
+			return l
+		}
+	}
+	return ""
+}
+
 func fallback(v, fb string) string {
 	if strings.TrimSpace(v) == "" {
 		return fb

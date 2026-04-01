@@ -44,6 +44,7 @@ feed add feed https://simonwillison.net
 # Fetch all feeds (or just one by ID)
 feed fetch
 feed fetch 42
+feed fetch -f              # Force full fetch/re-parse (bypasses cache)
 
 # Browse entries
 feed get entries                    # unread, newest first

@@ -9,6 +9,8 @@ import (
 )
 
 func newFetchCmd(getApp func() *App, getOutput func() OutputFormat) *cobra.Command {
+	var force bool
+
 	cmd := &cobra.Command{
 		Use:   "fetch [id]",
 		Short: "Fetch all feeds or one feed by ID",
@@ -18,6 +20,8 @@ func newFetchCmd(getApp func() *App, getOutput func() OutputFormat) *cobra.Comma
 			if err != nil {
 				return err
 			}
+			app.fetcher.Force = force
+
 			var id *int64
 			if len(args) == 1 {
 				v, err := parseID(args[0])
@@ -56,6 +60,7 @@ func newFetchCmd(getApp func() *App, getOutput func() OutputFormat) *cobra.Comma
 			return nil
 		},
 	}
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "Force a full fetch of all entries (bypasses HTTP cache and re-parses everything)")
 	return cmd
 }
 

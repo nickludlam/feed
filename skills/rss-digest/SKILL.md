@@ -41,3 +41,4 @@ When a user provides a website or RSS URL:
 * **Consumption Auto-Read:** If a user asks for the details or content of a specific entry (e.g., "Tell me more about [Post X]"), run `feed update entries --read <entry_id>` immediately after fetching it.
 * **State Management:** Do not mark entries as read during a general "What's new?" list; only do so once the content is specifically requested or the user explicitly asks to archive it.
 * **Efficiency:** Use the default table output for scanning; avoid JSON to save tokens.
+* **Metadata Repair:** If entry metadata (like URLs) appears missing or broken, run `feed fetch -f` to bypass the cache and force a full re-parsing of the entries.
